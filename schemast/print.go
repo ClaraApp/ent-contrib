@@ -41,7 +41,12 @@ func (c *Context) Print(path string, opts ...PrintOption) error {
 			return err
 		}
 		fn := filepath.Join(path, base)
-		process, err := imports.Process(base, buf.Bytes(), nil)
+		process, err := imports.Process(base, buf.Bytes(), &imports.Options{
+			Comments:   true,
+			TabIndent:  true,
+			TabWidth:   8,
+			FormatOnly: options.formatOnly,
+		})
 		if err != nil {
 			return err
 		}
@@ -70,7 +75,19 @@ func Header(c string) PrintOption {
 	}
 }
 
+// FormatOnly modifies Print to format the printed .go files without fixing their imports: an import
+// the file needs is not added and one it does not use is not removed. It is for callers that fix the
+// imports themselves. goimports' import fixing can be slow on a large schema: it takes a reference to
+// a type of another file of the package, as in edge.To("owner", User.Type), for a package to find,
+// and it walks the whole module cache to look for it, once for every file that has such a reference.
+func FormatOnly() PrintOption {
+	return func(opt *printOpts) {
+		opt.formatOnly = true
+	}
+}
+
 type printOpts struct {
 	headerComment string
 	commentRegexp *regexp.Regexp
+	formatOnly    bool
 }

@@ -15,6 +15,7 @@
 package schemast
 
 import (
+	"go/format"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -101,6 +102,31 @@ func TestPrintAddImport(t *testing.T) {
 	require.NoError(t, err)
 	matches := strings.Count(string(contents), "github.com/google/uuid")
 	require.Equal(t, matches, 1)
+}
+
+func TestPrintFixesImports(t *testing.T) {
+	tt, err := newPrintTest(t)
+	require.NoError(t, err)
+
+	require.NoError(t, tt.ctx.AppendIndex("Message", index.Fields("title")))
+	require.NoError(t, tt.print())
+
+	require.Contains(t, tt.contents("message.go"), `"entgo.io/ent/schema/index"`)
+}
+
+func TestPrintFormatOnly(t *testing.T) {
+	tt, err := newPrintTest(t)
+	require.NoError(t, err)
+
+	require.NoError(t, tt.ctx.AppendIndex("Message", index.Fields("title")))
+	require.NoError(t, tt.print(FormatOnly()))
+
+	contents := tt.contents("message.go")
+	require.Contains(t, contents, `index.Fields("title")`)
+	require.NotContains(t, contents, `"entgo.io/ent/schema/index"`, "FormatOnly leaves the imports to the caller")
+	formatted, err := format.Source([]byte(contents))
+	require.NoError(t, err)
+	require.Equal(t, string(formatted), contents, "FormatOnly still formats the file")
 }
 
 func TestPrintStructOnSameLine(t *testing.T) {
